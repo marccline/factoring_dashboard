@@ -1,0 +1,58 @@
+{
+  "hash": "e08e5241",
+  "configHash": "c7387965",
+  "lockfileHash": "15a9105c",
+  "browserHash": "37e6fb79",
+  "optimized": {
+    "@supabase/supabase-js": {
+      "src": "../../node_modules/@supabase/supabase-js/dist/module/index.js",
+      "file": "@supabase_supabase-js.js",
+      "fileHash": "7c7648c1",
+      "needsInterop": false
+    },
+    "date-fns": {
+      "src": "../../node_modules/date-fns/index.js",
+      "file": "date-fns.js",
+      "fileHash": "c4e71b79",
+      "needsInterop": false
+    },
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "43523ea3",
+      "needsInterop": true
+    },
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "11e24d7b",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "d06dc031",
+      "needsInterop": true
+    },
+    "recharts": {
+      "src": "../../node_modules/recharts/es6/index.js",
+      "file": "recharts.js",
+      "fileHash": "0d24b415",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "chunk-C3fVp-vY": {
+      "file": "chunk-C3fVp-vY.js",
+      "isDynamicEntry": false
+    },
+    "react-FMbXm2eC": {
+      "file": "react-FMbXm2eC.js",
+      "isDynamicEntry": false
+    },
+    "react-dom-CRVzfW_8": {
+      "file": "react-dom-CRVzfW_8.js",
+      "isDynamicEntry": false
+    }
+  }
+}
