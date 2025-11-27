@@ -5,6 +5,8 @@ import AlertPanel from './components/AlertPanel'
 import AlertHistory from './components/AlertHistory'
 import AnalyticsDashboard from './components/AnalyticsDashboard'
 import RiskSettingsPanel from './components/RiskSettingsPanel'
+import UnderwritingDashboard from './components/UnderwritingDashboard'
+import InvoiceManagement from './components/InvoiceManagement'
 
 
 function App() {
@@ -87,16 +89,6 @@ function App() {
               }`}
             >
               📄 Invoices
-            </button>
-            <button
-              onClick={() => setActiveTab('shipments')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === 'shipments'
-                  ? 'border-green-500 text-green-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              📦 Shipments
             </button>
             <button
               onClick={() => setActiveTab('settings')}
