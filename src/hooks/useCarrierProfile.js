@@ -1,92 +1,74 @@
 import { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
+import { supabase } from '../lib/supabase'; // Make sure you have this set up
 
 export function useCarrierProfile(usdotNumber) {
   const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  
+
   useEffect(() => {
-    const fetchProfile = async () => {
+    if (!usdotNumber) {
+      setProfile(null);
+      setLoading(false);
+      return;
+    }
+
+    const fetchCarrierProfile = async () => {
+      setLoading(true);
+      setError(null);
+
       try {
-        setLoading(true);
-        
-        // 1. Get carrier info
-        const { data: carrier, error: carrierError } = await supabase
+        // Fetch carrier data from Supabase
+        const { data: carrierData, error: carrierError } = await supabase
           .from('carriers')
           .select('*')
           .eq('usdot_number', usdotNumber)
           .single();
-        
-        if (carrierError) throw carrierError;
-        
-        const docket = carrier.docket_number;
-        
-        // 2. Get active insurance policies (in parallel)
-        const [
-          { data: activePolicies },
-          { data: riskScore },
-          { data: activeAnomalies },
-          { data: recentRevocations },
-          { data: boc3Agent }
-        ] = await Promise.all([
-          supabase
-            .from('insurance_policies')
-            .select('*')
-            .eq('docket_number', docket),
-          supabase
-            .from('risk_scores')
-            .select('*')
-            .eq('docket_number', docket)
-            .single(),
-          supabase
-            .from('anomaly_alerts')
-            .select('*')
-            .eq('docket_number', docket)
-            .eq('is_active', true),
-          supabase
-            .from('authority_history')
-            .select('*')
-            .eq('docket_number', docket)
-            .eq('final_authority_action', 'REVOKED')
-            .gte('final_authority_served_date', new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString())
-            .order('final_authority_served_date', { ascending: false })
-            .limit(1),
-          supabase
-            .from('boc3_agents')
-            .select('*')
-            .eq('docket_number', docket)
-            .limit(1)
-        ]);
-        
-        setProfile({
-          carrier,
-          activePolicies: activePolicies || [],
-          riskScore: riskScore || null,
-          activeAnomalies: activeAnomalies || [],
-          recentRevocations: recentRevocations || [],
-          boc3Agent: boc3Agent?.[0] || null
-        });
-        
-        setError(null);
+
+        if (carrierError) {
+          throw new Error(carrierError.message || 'Carrier not found');
+        }
+
+        if (!carrierData) {
+          throw new Error('Carrier not found');
+        }
+
+        // Fetch active policies
+        const { data: policiesData, error: policiesError } = await supabase
+          .from('policies')
+          .select('*')
+          .eq('carrier_id', carrierData.id)
+          .eq('is_active', true);
+
+        if (policiesError) {
+          console.error('Error fetching policies:', policiesError);
+        }
+
+        // Combine data into profile object
+        const enrichedProfile = {
+          ...carrierData,
+          activePolicies: policiesData || [],
+          carrier: {
+            id: carrierData.id,
+            name: carrierData.name,
+            usdot_number: carrierData.usdot_number,
+            bipd_on_file: carrierData.bipd_on_file || 0,
+          },
+          carrier_id: carrierData.id,
+          docket_number: carrierData.docket_number,
+        };
+
+        setProfile(enrichedProfile);
+        setLoading(false);
       } catch (err) {
         console.error('Error fetching carrier profile:', err);
-        setError(err.message);
-        setProfile(null);
-      } finally {
+        setError(err.message || 'Failed to fetch carrier profile');
         setLoading(false);
       }
     };
-    
-    if (usdotNumber) {
-      fetchProfile();
-    }
+
+    fetchCarrierProfile();
   }, [usdotNumber]);
-  
+
   return { profile, loading, error };
 }

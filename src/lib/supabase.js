@@ -25,7 +25,7 @@ export function getCurrentUserId() {
 
 export async function getCarriers() {
   const { data, error } = await supabase
-    .from('carriers')
+    .from('carriers_fmcsa')
     .select('*')
     .order('risk_score', { ascending: false })
   
@@ -39,7 +39,7 @@ export async function getCarriers() {
 
 export async function getCarrierById(carrierId) {
   const { data, error } = await supabase
-    .from('carriers')
+    .from('carriers_fmcsa')
     .select('*')
     .eq('id', carrierId)
     .single()
@@ -52,18 +52,65 @@ export async function getCarrierById(carrierId) {
   return data
 }
 
-export async function addCarrier(carrier) {
+
+ //Search for a carrier by USDOT number in the FMCSA table
+ 
+export async function searchCarrierByUsdot(usdotNumber) {
+  const cleanedUsdot = String(usdotNumber).trim()
+  console.log('=== SEARCH CARRIER BY USDOT ===')
+  console.log('Cleaned USDOT input:', cleanedUsdot)
+  
+  // Query carriers_fmcsa table
   const { data, error } = await supabase
-    .from('carriers')
-    .insert([carrier])
-    .select()
+    .from('carriers_fmcsa')
+    .select('*')
+    .ilike('usdot_number', cleanedUsdot)
+    .limit(1)
+  
+  console.log('Query response - Data:', data)
+  console.log('Query response - Error:', error)
   
   if (error) {
-    console.error('Error adding carrier:', error)
-    return null
+    console.error('Full error object:', error)
+    throw new Error(`Carrier with USDOT ${cleanedUsdot} not found. Error: ${error.message}`)
   }
   
-  return data[0]
+  if (!data || data.length === 0) {
+    throw new Error(`No carrier found for USDOT ${cleanedUsdot}`)
+  }
+  
+  const carrierData = data[0]
+  
+  // Fetch active policies for this carrier
+  let activePolicies = []
+  try {
+    const { data: policiesData, error: policiesError } = await supabase
+      .from('policies')
+      .select('*')
+      .eq('carrier_id', carrierData.id)
+      .eq('is_active', true)
+    
+    if (!policiesError) {
+      activePolicies = policiesData || []
+    }
+  } catch (err) {
+    console.warn('Could not fetch policies:', err.message)
+  }
+  
+  // Return enriched profile object with nested carrier object
+  return {
+    ...carrierData,
+    carrier_id: carrierData.id,
+    docket_number: carrierData.docket_number,
+    activePolicies: activePolicies,
+    // Nested carrier object for compatibility with UnderwritingDashboard
+    carrier: {
+      id: carrierData.id,
+      name: carrierData.legal_name || carrierData.name || '',
+      usdot_number: carrierData.usdot_number,
+      bipd_on_file: carrierData.bipd_on_file || 0,
+    }
+  }
 }
 
 // ============================================
@@ -100,7 +147,7 @@ export async function simulateFMCSAMonitoring(carrierId) {
 
     // Update the carrier's fmcsa_last_updated timestamp
     await supabase
-      .from('carriers')
+      .from('carriers_fmcsa')
       .update({ fmcsa_last_updated: new Date().toISOString() })
       .eq('id', carrierId)
 
@@ -935,7 +982,7 @@ export async function getHealthScoreHistory(carrierId, days = 30) {
   startDate.setDate(startDate.getDate() - days)
 
   const { data: carrier, error: carrierError } = await supabase
-    .from('carriers')
+    .from('carriers_fmcsa')
     .select('*')
     .eq('id', carrierId)
     .single()
@@ -1052,7 +1099,7 @@ export async function detectAnomalies(carrierId) {
  */
 export async function getCarrierComparison(carrierIds = null) {
   let query = supabase
-    .from('carriers')
+    .from('carriers_fmcsa')
     .select('*')
 
   if (carrierIds && carrierIds.length > 0) {
@@ -1101,7 +1148,7 @@ export async function getPortfolioStats() {
 
   // Count unique carriers from alerts
   const { data: carriers, error: carrierError } = await supabase
-    .from('carriers')
+    .from('carriers_fmcsa')
     .select('id', { count: 'exact', head: true })
 
   const totalCarriers = carriers?.length || 0
@@ -1369,4 +1416,3 @@ export async function getRiskSettingsAuditLog(factoring_company_id, limit = 50) 
 }
 
 /////////////////////////////////////////////////////////////////////////////////
-

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { searchCarrierByUsdot } from '../lib/supabase';
 import { useCarrierProfile } from '../hooks/useCarrierProfile';
 import { calculateRiskScore } from '../lib/riskScoring';
-import InsuranceStatusPanel from './InsuranceStatusPanel';
-import AnomalyDetector from './anomalyDetection';
-import CarrierQuickCheck from './CarrierQuickCheck';
+import InsuranceStatusPanel from '../components/Insurancestatuspanel';
+import AnomalyDetector from '../components/AnomalyDetector';
 
 function getRiskColor(rating) {
   switch (rating) {
@@ -38,10 +38,40 @@ function getRiskBadgeColor(rating) {
 export default function UnderwritingDashboard() {
   const [usdotNumber, setUsdotNumber] = useState('');
   const [searched, setSearched] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [riskScore, setRiskScore] = useState(null);
   const [riskLoading, setRiskLoading] = useState(false);
   const [riskError, setRiskError] = useState(null);
-  const { profile, loading, error } = useCarrierProfile(searched ? usdotNumber : null);
+  
+  // Fetch carrier profile when search is triggered
+  useEffect(() => {
+    const fetchCarrier = async () => {
+      if (!searched) return;
+      
+      setLoading(true);
+      setError(null);
+      setProfile(null);
+      
+      try {
+        const cleanedUsdot = usdotNumber.trim();
+        console.log('Input USDOT:', cleanedUsdot);
+        const carrierData = await searchCarrierByUsdot(cleanedUsdot);
+        console.log('Carrier found:', carrierData);
+        setProfile(carrierData);
+      } catch (err) {
+        console.error('Error fetching carrier:', err);
+        console.error('Full error details:', err);
+        setError(err.message || 'Carrier not found');
+        setProfile(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchCarrier();
+  }, [searched, usdotNumber]);
   
   // Calculate risk score when profile is loaded
   useEffect(() => {
@@ -214,14 +244,43 @@ export default function UnderwritingDashboard() {
             )}
             
             {/* Insurance Status */}
-            <InsuranceStatusPanel carrier={profile.carrier} policies={profile.activePolicies} />
+            {profile.carrier && (
+              <InsuranceStatusPanel carrier={profile.carrier} policies={profile.activePolicies} />
+            )}
             
-            {/* Quick Check Workflow (Feature 5) */}
-            <CarrierQuickCheck
-              carrier={profile.carrier}
-              riskScore={riskScore}
-              boc3Agent={profile.boc3Agent}
-            />
+            {/* Underwriting Checklist */}
+            {riskScore && (
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h2 className="text-2xl font-bold text-slate-900 mb-6">Underwriting Summary</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <p className="text-sm text-slate-600 mb-1">Total Risk Score</p>
+                    <p className="text-3xl font-bold">{riskScore.total_risk_score}/100</p>
+                  </div>
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <p className="text-sm text-slate-600 mb-1">Risk Rating</p>
+                    <p className={`text-3xl font-bold ${
+                      riskScore.risk_rating === 'CRITICAL' ? 'text-red-600' :
+                      riskScore.risk_rating === 'HIGH' ? 'text-orange-600' :
+                      riskScore.risk_rating === 'MEDIUM' ? 'text-yellow-600' :
+                      'text-green-600'
+                    }`}>
+                      {riskScore.risk_rating}
+                    </p>
+                  </div>
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <p className="text-sm text-slate-600 mb-1">Insurance on File</p>
+                    <p className="text-lg font-semibold">
+                      {profile.carrier && profile.carrier.bipd_on_file > 0 ? '✓ Yes' : '✗ No'}
+                    </p>
+                  </div>
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <p className="text-sm text-slate-600 mb-1">Active Policies</p>
+                    <p className="text-lg font-semibold">{profile.activePolicies?.length || 0}</p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
         
